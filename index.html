@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Interactive Piano</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --white-key-w: min(11vw, 72px);
+    --white-key-h: min(40vw, 220px);
+    --black-key-w: calc(var(--white-key-w) * 0.62);
+    --black-key-h: calc(var(--white-key-h) * 0.60);
+  }
+
+  html, body {
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 1rem;
+    font-family: Georgia, serif;
+  }
+
+  .piano-wrap {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #1a3a5c;
+    border-radius: 6px;
+    padding: 14px 12px 16px;
+    background: #000;
+  }
+
+  .piano-title {
+    text-align: center;
+    line-height: 1.4;
+  }
+
+  .piano-title strong {
+    display: block;
+    font-size: clamp(0.75rem, 2.2vw, 0.95rem);
+    font-weight: 600;
+    color: #c8d8e8;
+    letter-spacing: 0.05em;
+  }
+
+  .piano-title span {
+    display: block;
+    font-size: clamp(0.62rem, 1.8vw, 0.75rem);
+    font-weight: 400;
+    color: #5a7a9a;
+    font-style: italic;
+    letter-spacing: 0.03em;
+  }
+
+  .keys {
+    position: relative;
+    display: flex;
+    height: var(--white-key-h);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  .white-key {
+    width: var(--white-key-w);
+    height: 100%;
+    background: linear-gradient(180deg, #f5f0e8 0%, #ede5d0 60%, #d8cdb4 100%);
+    border: 1px solid #b8a888;
+    border-top: none;
+    border-radius: 0 0 5px 5px;
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+    transition: background 60ms, transform 60ms;
+    box-shadow: inset -1px 0 0 rgba(255,255,255,0.5), 2px 3px 6px rgba(0,0,0,0.4);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: clamp(5px, 1.4vw, 9px);
+  }
+
+  .white-key.active {
+    background: linear-gradient(180deg, #d4c9b0 0%, #c8b898 100%);
+    transform: scaleY(0.985) translateY(1px);
+    box-shadow: inset -1px 0 0 rgba(255,255,255,0.3), 1px 1px 3px rgba(0,0,0,0.5);
+  }
+
+  .white-key .label {
+    font-family: Georgia, serif;
+    font-size: clamp(0.5rem, 1.5vw, 0.72rem);
+    color: #5a4830;
+    pointer-events: none;
+    letter-spacing: 0.01em;
+  }
+
+  .black-key {
+    position: absolute;
+    top: 0;
+    width: var(--black-key-w);
+    height: var(--black-key-h);
+    background: linear-gradient(180deg, #222 0%, #111 40%, #050505 100%);
+    border-radius: 0 0 4px 4px;
+    cursor: pointer;
+    z-index: 2;
+    transition: background 60ms, transform 60ms;
+    box-shadow: 2px 5px 10px rgba(0,0,0,0.8), inset -1px 0 0 rgba(255,255,255,0.04);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: clamp(4px, 1vw, 6px);
+  }
+
+  .black-key.active {
+    background: linear-gradient(180deg, #3a3a3a 0%, #222 100%);
+    transform: scaleY(0.97) translateY(1px);
+    box-shadow: 1px 2px 5px rgba(0,0,0,0.7);
+  }
+
+  .black-key .label {
+    font-family: Georgia, serif;
+    font-size: clamp(0.4rem, 1.1vw, 0.58rem);
+    color: #c8a84a;
+    pointer-events: none;
+    text-align: center;
+    line-height: 1.1;
+  }
+</style>
+</head>
+<body>
+
+<div class="piano-wrap">
+  <div class="piano-title">
+    <strong>Interactive Keyboard</strong>
+    <span>click keys to hear tones</span>
+  </div>
+  <div class="keys" id="keys"></div>
+</div>
+
+<script>
+const NOTES = [
+  { note: 'C4',  label: 'C',  freq: 261.63, type: 'white', kb: 'A' },
+  { note: 'C#4', label: 'C#', freq: 277.18, type: 'black', kb: 'W' },
+  { note: 'D4',  label: 'D',  freq: 293.66, type: 'white', kb: 'S' },
+  { note: 'D#4', label: 'D#', freq: 311.13, type: 'black', kb: 'E' },
+  { note: 'E4',  label: 'E',  freq: 329.63, type: 'white', kb: 'D' },
+  { note: 'F4',  label: 'F',  freq: 349.23, type: 'white', kb: 'F' },
+  { note: 'F#4', label: 'F#', freq: 369.99, type: 'black', kb: 'T' },
+  { note: 'G4',  label: 'G',  freq: 392.00, type: 'white', kb: 'G' },
+  { note: 'G#4', label: 'G#', freq: 415.30, type: 'black', kb: 'Y' },
+  { note: 'A4',  label: 'A',  freq: 440.00, type: 'white', kb: 'H' },
+  { note: 'A#4', label: 'A#', freq: 466.16, type: 'black', kb: 'U' },
+  { note: 'B4',  label: 'B',  freq: 493.88, type: 'white', kb: 'J' },
+  { note: 'C5',  label: 'C',  freq: 523.25, type: 'white', kb: 'K' },
+];
+
+const KEY_MAP = {};
+NOTES.forEach(n => { KEY_MAP[n.kb] = n; });
+
+let audioCtx = null;
+const activeNodes = {};
+
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playNote(n) {
+  const ctx = getCtx();
+  const now = ctx.currentTime;
+  if (activeNodes[n.note]) return;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0, now);
+  master.gain.linearRampToValueAtTime(0.38, now + 0.008);
+  master.gain.exponentialRampToValueAtTime(0.18, now + 0.12);
+  master.gain.exponentialRampToValueAtTime(0.12, now + 0.6);
+  master.connect(ctx.destination);
+  const specs = [
+    { type: 'triangle', detune: 0,    g: 1.0 },
+    { type: 'sine',     detune: 0.5,  g: 0.4 },
+    { type: 'sine',     detune: 1200, g: 0.18 },
+    { type: 'sine',     detune: 1902, g: 0.08 },
+  ];
+  const oscs = specs.map(s => {
+    const osc = ctx.createOscillator();
+    const gn = ctx.createGain();
+    osc.type = s.type; osc.frequency.value = n.freq; osc.detune.value = s.detune;
+    gn.gain.value = s.g; osc.connect(gn); gn.connect(master); osc.start(now);
+    return osc;
+  });
+  activeNodes[n.note] = { master, oscs };
+}
+
+function stopNote(n) {
+  const node = activeNodes[n.note];
+  if (!node) return;
+  const ctx = getCtx();
+  const now = ctx.currentTime;
+  node.master.gain.cancelScheduledValues(now);
+  node.master.gain.setValueAtTime(node.master.gain.value, now);
+  node.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+  setTimeout(() => {
+    try { node.oscs.forEach(o => o.stop()); } catch(e) {}
+    try { node.master.disconnect(); } catch(e) {}
+  }, 400);
+  delete activeNodes[n.note];
+}
+
+const container = document.getElementById('keys');
+const keyElems = {};
+
+function pxVal(v) {
+  const d = document.createElement('div');
+  d.style.cssText = `width:${getComputedStyle(document.documentElement).getPropertyValue(v).trim()};position:absolute;visibility:hidden`;
+  document.body.appendChild(d);
+  const px = d.offsetWidth;
+  document.body.removeChild(d);
+  return px;
+}
+
+function buildKeys() {
+  container.innerHTML = '';
+  const ww = pxVal('--white-key-w');
+  const bw = pxVal('--black-key-w');
+  const whites = NOTES.filter(n => n.type === 'white');
+  whites.forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'white-key';
+    el.innerHTML = `<span class="label">${n.label}</span>`;
+    attach(el, n);
+    container.appendChild(el);
+    keyElems[n.note] = el;
+  });
+  const blackMap = { 'C#4': 0, 'D#4': 1, 'F#4': 3, 'G#4': 4, 'A#4': 5 };
+  NOTES.filter(n => n.type === 'black').forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'black-key';
+    el.style.left = (blackMap[n.note] + 1) * ww - bw / 2 + 'px';
+    el.innerHTML = `<span class="label">${n.label}</span>`;
+    attach(el, n);
+    container.appendChild(el);
+    keyElems[n.note] = el;
+  });
+}
+
+function attach(el, n) {
+  let on = false;
+  const start = e => { e.preventDefault(); if (on) return; on = true; el.classList.add('active'); playNote(n); };
+  const end   = e => { e.preventDefault(); if (!on) return; on = false; el.classList.remove('active'); stopNote(n); };
+  el.addEventListener('mousedown', start);
+  el.addEventListener('mouseup', end);
+  el.addEventListener('mouseleave', end);
+  el.addEventListener('touchstart', start, { passive: false });
+  el.addEventListener('touchend', end, { passive: false });
+  el.addEventListener('touchcancel', end, { passive: false });
+}
+
+const kbState = {};
+document.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key.toUpperCase();
+  const n = KEY_MAP[k];
+  if (!n || kbState[k]) return;
+  kbState[k] = true;
+  keyElems[n.note]?.classList.add('active');
+  playNote(n);
+});
+document.addEventListener('keyup', e => {
+  const k = e.key.toUpperCase();
+  const n = KEY_MAP[k];
+  if (!n) return;
+  kbState[k] = false;
+  keyElems[n.note]?.classList.remove('active');
+  stopNote(n);
+});
+
+buildKeys();
+window.addEventListener('resize', buildKeys);
+</script>
+</body>
+</html>
